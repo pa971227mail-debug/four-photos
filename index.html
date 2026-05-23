@@ -1,0 +1,503 @@
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리들 인생네컷 스튜디오 V3</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Gaegu', cursive;
+            background-color: #f0fdf4; /* 연한 초록색 배경 */
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+        .frame-shadow {
+            box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.2);
+        }
+        .sticker {
+            cursor: move;
+            user-select: none;
+            position: absolute;
+            font-size: 3.5rem;
+            z-index: 50;
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.2));
+        }
+        #capture-flash {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: white; opacity: 0; pointer-events: none; z-index: 100;
+        }
+        /* 테마별 스타일 정의 */
+        .theme-default { background-color: white; border: 12px solid white; }
+        .theme-pink { background-color: #fdf2f8; border: 12px solid #fbcfe8; }
+        .theme-blue { background-color: #eff6ff; border: 12px solid #bfdbfe; }
+        .theme-space { background-color: #1e1b4b; border: 12px solid #4338ca; color: white !important; }
+        .theme-dino { background-color: #f7fee7; border: 12px dashed #84cc16; }
+        .theme-royal { background-color: #fffbeb; border: 12px double #fbbf24; }
+
+        /* 추가된 새로운 프레임 테마 */
+        .theme-flower { background-color: #fff0f6; border: 12px solid #f472b6; }
+        .theme-ocean { background-color: #e0f2fe; border: 12px solid #0ea5e9; }
+        
+        /* 추가된 새로운 프레임 테마 2종 */
+        .theme-dessert { background-color: #fef08a; border: 12px solid #f97316; }
+        .theme-camping { background-color: #dcfce7; border: 12px solid #166534; }
+        
+        /* 고정 테마 장식(꽃, 돌고래 등) 스타일 */
+        .theme-deco { filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.15)); user-select: none; pointer-events: none; z-index: 10; }
+
+        /* 둥둥 떠다니는 애니메이션 추가 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px) rotate(5deg); }
+        }
+        .animate-float-1 { animation: float 3s ease-in-out infinite; }
+        .animate-float-2 { animation: float 3.5s ease-in-out infinite 0.5s; }
+        .animate-float-3 { animation: float 2.8s ease-in-out infinite 1s; }
+        .animate-float-4 { animation: float 3.2s ease-in-out infinite 1.5s; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-8">
+
+    <!-- 사진 찍힐 때 번쩍이는 효과 -->
+    <div id="capture-flash"></div>
+
+    <header class="mb-6 text-center">
+        <h1 class="text-6xl font-bold text-green-600 mb-2">📸 키즈 인생네컷 스튜디오</h1>
+        <p class="text-2xl text-gray-600">오늘의 멋진 모습을 사진으로 남겨요!</p>
+    </header>
+
+    <!-- 
+      핵심 레이아웃 설정: 
+      기본(모바일)은 flex-col(위아래 배치), 
+      lg(넓은화면) 이상일 때는 lg:flex-row(양옆 배치)로 변경됩니다. 
+    -->
+    <main class="w-full max-w-7xl flex flex-col lg:flex-row justify-center items-start gap-12 px-4">
+        
+        <!-- 왼쪽 구역: 카메라, 테마 선택, 스티커 선택 -->
+        <div class="flex-1 flex flex-col items-center w-full lg:sticky lg:top-8">
+            
+            <!-- 카메라 뷰어 (3:4 비율 유지) -->
+            <div id="camera-area" class="relative w-full max-w-[400px] aspect-[3/4] bg-black rounded-[2rem] overflow-hidden frame-shadow border-8 border-white">
+                <video id="video" autoplay playsinline class="w-full h-full object-cover scale-x-[-1]"></video>
+                <div id="countdown" class="hidden absolute inset-0 flex items-center justify-center bg-black/40 text-white text-9xl font-bold italic">3</div>
+                <div id="shot-indicator" class="absolute top-4 left-4 bg-yellow-400 text-gray-800 px-6 py-2 rounded-full text-xl font-bold shadow-md hidden">READY!</div>
+            </div>
+
+            <div class="mt-8 flex flex-col gap-6 w-full max-w-[450px]">
+                <!-- 촬영 시작 버튼 -->
+                <button onclick="startSequence()" id="start-btn" class="bg-green-500 hover:bg-green-600 text-white text-3xl px-10 py-5 rounded-2xl shadow-xl transform active:scale-95 transition font-bold">
+                    🚀 촬영 시작! (4번 찍기)
+                </button>
+                
+                <!-- 프레임 테마 선택 -->
+                <div class="bg-white p-5 rounded-2xl shadow-md border-2 border-green-100">
+                    <p class="text-2xl font-bold mb-4 text-center text-green-700">🖼️ 프레임 틀 고르기</p>
+                    <div class="flex flex-wrap justify-center gap-4">
+                        <button onclick="changeTheme('theme-default')" class="w-14 h-14 bg-white border-2 border-gray-300 rounded-xl shadow-sm hover:scale-110 transition" title="기본 화이트"></button>
+                        <button onclick="changeTheme('theme-pink')" class="w-14 h-14 bg-pink-100 border-2 border-pink-300 rounded-xl shadow-sm hover:scale-110 transition" title="러블리 핑크"></button>
+                        <button onclick="changeTheme('theme-blue')" class="w-14 h-14 bg-blue-100 border-2 border-blue-300 rounded-xl shadow-sm hover:scale-110 transition" title="시원한 블루"></button>
+                        <button onclick="changeTheme('theme-space')" class="w-14 h-14 bg-indigo-900 border-2 border-indigo-700 rounded-xl shadow-sm hover:scale-110 transition" title="신비로운 우주"></button>
+                        <button onclick="changeTheme('theme-dino')" class="w-14 h-14 bg-lime-100 border-2 border-lime-500 border-dashed rounded-xl shadow-sm hover:scale-110 transition" title="공룡 탐험"></button>
+                        <button onclick="changeTheme('theme-royal')" class="w-14 h-14 bg-yellow-50 border-4 border-yellow-400 border-double rounded-xl shadow-sm hover:scale-110 transition" title="로열 골드"></button>
+                        
+                        <!-- 추가된 특별 테마 버튼 -->
+                        <button onclick="changeTheme('theme-flower')" class="w-14 h-14 bg-pink-50 border-4 border-pink-400 rounded-xl shadow-sm hover:scale-110 transition flex items-center justify-center text-2xl" title="분홍 꽃장식">🌸</button>
+                        <button onclick="changeTheme('theme-ocean')" class="w-14 h-14 bg-blue-50 border-4 border-cyan-400 rounded-xl shadow-sm hover:scale-110 transition flex items-center justify-center text-2xl" title="돌고래 바다">🐬</button>
+                        
+                        <!-- 새롭게 추가된 테마 버튼 2종 -->
+                        <button onclick="changeTheme('theme-dessert')" class="w-14 h-14 bg-yellow-100 border-4 border-orange-400 rounded-xl shadow-sm hover:scale-110 transition flex items-center justify-center text-2xl" title="달콤 디저트">🍩</button>
+                        <button onclick="changeTheme('theme-camping')" class="w-14 h-14 bg-green-100 border-4 border-green-700 rounded-xl shadow-sm hover:scale-110 transition flex items-center justify-center text-2xl" title="숲속 캠핑">🏕️</button>
+                    </div>
+                </div>
+
+                <!-- 🌟 추가된 부분: 대기 화면 빈 공간을 채워줄 귀여운 그림들 (사진 찍기 전) -->
+                <div id="deco-preview" class="flex flex-col items-center justify-center py-6">
+                    <p class="text-green-700 mb-6 text-xl font-bold bg-white/60 px-5 py-2 rounded-full shadow-sm">👇 사진을 찍으면 예쁜 스티커가 나타나요! 👇</p>
+                    <div class="flex gap-8 text-6xl">
+                        <div class="animate-float-1 drop-shadow-md">🦖</div>
+                        <div class="animate-float-2 drop-shadow-md">🦄</div>
+                        <div class="animate-float-3 drop-shadow-md">🚓</div>
+                        <div class="animate-float-4 drop-shadow-md">🎀</div>
+                    </div>
+                </div>
+
+                <!-- 스티커 선택 영역 (초기엔 숨김) -->
+                <div id="sticker-panel" class="hidden bg-white p-5 rounded-2xl shadow-md border-2 border-blue-100">
+                    <p class="text-2xl font-bold mb-4 text-center text-blue-700">🎨 멋진 스티커로 꾸며요!</p>
+                    <div class="grid grid-cols-4 sm:grid-cols-8 gap-4 text-4xl">
+                        <!-- 여아/남아 모두 좋아할 다양한 스티커 배치 -->
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('❤️')">❤️</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('⭐')">⭐</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('👑')">👑</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🌈')">🌈</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🐱')">🐱</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🐻')">🐻</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🎀')">🎀</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🍀')">🍀</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🦖')">🦖</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🚗')">🚗</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🤖')">🤖</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('⚽')">⚽</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🚀')">🚀</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🚒')">🚒</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('🦁')">🦁</span>
+                        <span class="cursor-pointer hover:scale-125 transition text-center" onclick="addSticker('⚡')">⚡</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 오른쪽 구역: 4컷 결과물 및 저장 버튼 -->
+        <div class="flex-1 flex flex-col items-center w-full mt-10 lg:mt-0">
+            <!-- 2x2 그리드 인생네컷 프레임 컨테이너 -->
+            <div id="final-result-container" class="relative theme-default frame-shadow flex flex-col transition-all duration-500 rounded-xl" style="width: 420px; padding: 25px;">
+                
+                <!-- 상단 타이틀 (왼쪽 정렬) -->
+                <div class="w-full flex justify-start mb-6 z-10 pl-2">
+                    <p id="logo-text" class="font-bold text-[2.5rem] tracking-widest">📸 키즈네컷</p>
+                </div>
+
+                <!-- 지그재그(Staggered) 2단 배열 레이아웃 -->
+                <div class="flex w-full gap-4 z-10 pb-6">
+                    
+                    <!-- 왼쪽 단: 위로 붙음 (사진1, 사진3) -->
+                    <div class="flex-1 flex flex-col gap-4">
+                        <div class="w-full aspect-[3/4] bg-gray-200 rounded-xl overflow-hidden shadow-inner"><img id="slot-1" class="w-full h-full object-cover hidden"></div>
+                        <div class="w-full aspect-[3/4] bg-gray-200 rounded-xl overflow-hidden shadow-inner"><img id="slot-3" class="w-full h-full object-cover hidden"></div>
+                    </div>
+
+                    <!-- 오른쪽 단: CSS로 40px(약 10%) 아래로 강제 이동 (사진2, 사진4) -->
+                    <div class="flex-1 flex flex-col gap-4 transform translate-y-12">
+                        <div class="w-full aspect-[3/4] bg-gray-200 rounded-xl overflow-hidden shadow-inner"><img id="slot-2" class="w-full h-full object-cover hidden"></div>
+                        <div class="w-full aspect-[3/4] bg-gray-200 rounded-xl overflow-hidden shadow-inner"><img id="slot-4" class="w-full h-full object-cover hidden"></div>
+                        
+                        <!-- 날짜 텍스트 (오른쪽 기둥의 맨 아래) -->
+                        <div class="w-full flex items-center justify-end pt-2 pr-1">
+                            <p id="current-date" class="text-lg font-bold opacity-80"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 테마 전용 고정 장식 레이어 -->
+                <div id="theme-deco-layer" class="absolute inset-0 pointer-events-none z-10 overflow-hidden rounded-xl"></div>
+
+                <!-- 스티커가 배치될 투명한 오버레이 레이어 -->
+                <div id="sticker-layer" class="absolute inset-0 pointer-events-none z-20"></div>
+            </div>
+
+            <!-- 저장 및 리셋 영역 (초기엔 숨김) -->
+            <div id="save-area" class="hidden mt-10 flex flex-col items-center gap-5">
+                <button onclick="downloadImage()" class="bg-blue-500 hover:bg-blue-600 text-white text-3xl px-14 py-6 rounded-full shadow-lg transform active:scale-95 transition font-bold border-4 border-blue-200">
+                    📥 예쁘게 저장하기
+                </button>
+                <button onclick="location.reload()" class="text-gray-500 underline text-xl hover:text-gray-800 transition">새로 다시 찍을래요</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 사진 크롭 및 합성을 위해 백그라운드에서 사용되는 숨겨진 캔버스 -->
+    <canvas id="hidden-canvas" class="hidden"></canvas>
+
+    <script>
+        // DOM 요소 캐싱
+        const video = document.getElementById('video');
+        const countdownEl = document.getElementById('countdown');
+        const indicator = document.getElementById('shot-indicator');
+        const stickerLayer = document.getElementById('sticker-layer');
+        const resultContainer = document.getElementById('final-result-container');
+        const canvas = document.getElementById('hidden-canvas');
+        
+        // 상태 변수
+        let currentTheme = 'theme-default';
+        let isShooting = false;
+
+        // 오늘 날짜 설정
+        document.getElementById('current-date').innerText = new Date().toLocaleDateString();
+
+        // 1. 카메라 접근 및 비디오 스트림 연결
+        async function initCamera() {
+            try {
+                // 고해상도 요청
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, 
+                    audio: false 
+                });
+                video.srcObject = stream;
+            } catch (err) {
+                alert("카메라를 찾을 수 없어요. 브라우저 설정에서 카메라 권한을 허용해 주세요!");
+            }
+        }
+
+        // 2. 4컷 촬영 전체 시퀀스 제어
+        async function startSequence() {
+            if (isShooting) return;
+            isShooting = true;
+            document.getElementById('start-btn').disabled = true;
+            document.getElementById('start-btn').classList.add('opacity-50', 'cursor-not-allowed');
+            
+            // 4번 반복 촬영
+            for (let i = 1; i <= 4; i++) {
+                indicator.innerText = `${i}번 사진 준비!`;
+                indicator.classList.remove('hidden');
+                
+                await runCountdown(3); // 3초 대기
+                capturePhoto(i);       // 사진 캡처 (정사각형 크롭 적용)
+                flashEffect();         // 화면 번쩍임 효과
+                
+                // 다음 사진 전 1초 휴식
+                await new Promise(r => setTimeout(r, 1000));
+            }
+
+            // 촬영 완료 후 UI 업데이트
+            indicator.innerText = "와! 다 찍었다!";
+            document.getElementById('deco-preview').classList.add('hidden'); // 🌟 추가: 사진을 다 찍으면 장식 그림 숨기기
+            document.getElementById('sticker-panel').classList.remove('hidden');
+            document.getElementById('save-area').classList.remove('hidden');
+            stickerLayer.style.pointerEvents = 'auto'; // 스티커 터치/드래그 활성화
+            
+            // 모바일 환경을 위해 촬영이 끝나면 부드럽게 결과물 쪽으로 스크롤 이동
+            if (window.innerWidth < 1024) {
+                resultContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        // 3. 카운트다운 타이머 로직 (잘려나갔던 부분 복원 완료)
+        function runCountdown(sec) {
+            return new Promise(resolve => {
+                let count = sec;
+                countdownEl.classList.remove('hidden');
+                countdownEl.innerText = count;
+                const timer = setInterval(() => {
+                    count--;
+                    if (count > 0) {
+                        countdownEl.innerText = count;
+                    } else {
+                        clearInterval(timer);
+                        countdownEl.classList.add('hidden');
+                        resolve();
+                    }
+                }, 1000);
+            });
+        }
+
+        // 4. 비디오 프레임 캡처 및 3:4 비율 크롭 로직
+        function capturePhoto(index) {
+            const ctx = canvas.getContext('2d');
+            
+            // 3:4 비율에 맞춰 크롭 크기 계산
+            const videoRatio = video.videoWidth / video.videoHeight;
+            const targetRatio = 3 / 4;
+            let cropWidth, cropHeight;
+
+            if (videoRatio > targetRatio) {
+                cropHeight = video.videoHeight;
+                cropWidth = cropHeight * targetRatio;
+            } else {
+                cropWidth = video.videoWidth;
+                cropHeight = cropWidth / targetRatio;
+            }
+            
+            canvas.width = cropWidth;
+            canvas.height = cropHeight;
+            
+            // 거울 모드 대응 (좌우 반전 처리)
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
+            
+            // 비디오 화면의 '정중앙'을 오려내기 위한 오프셋 계산
+            const offsetX = (video.videoWidth - cropWidth) / 2;
+            const offsetY = (video.videoHeight - cropHeight) / 2;
+            
+            // 계산된 위치의 이미지만 캔버스에 그리기
+            ctx.drawImage(video, offsetX, offsetY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+            
+            // 캔버스를 데이터 URL로 변환하여 해당 슬롯의 img 태그에 삽입
+            const slot = document.getElementById(`slot-${index}`);
+            slot.src = canvas.toDataURL('image/png');
+            slot.classList.remove('hidden');
+        }
+
+        // 5. 프레임 테마 변경
+        function changeTheme(themeName) {
+            resultContainer.classList.remove(currentTheme);
+            resultContainer.classList.add(themeName);
+            currentTheme = themeName;
+
+            // 테마별 고정 장식(꽃, 돌고래 등) 업데이트 로직
+            const decoLayer = document.getElementById('theme-deco-layer');
+            decoLayer.innerHTML = ''; // 기존 장식 초기화
+            
+            if (themeName === 'theme-flower') {
+                decoLayer.innerHTML = `
+                    <div class="theme-deco absolute text-[3rem]" style="top: 2%; left: -2%;">🌸</div>
+                    <div class="theme-deco absolute text-[3rem]" style="top: 25%; right: -3%;">🌺</div>
+                    <div class="theme-deco absolute text-[2.5rem]" style="top: 52%; left: -1%;">🌼</div>
+                    <div class="theme-deco absolute text-[3.5rem]" style="top: 78%; right: -2%;">🌷</div>
+                `;
+            } else if (themeName === 'theme-ocean') {
+                decoLayer.innerHTML = `
+                    <div class="theme-deco absolute text-[3.5rem]" style="top: 1%; left: -2%;">🐬</div>
+                    <div class="theme-deco absolute text-[3rem]" style="top: 28%; right: -3%;">🐠</div>
+                    <div class="theme-deco absolute text-[2.5rem]" style="top: 55%; left: 0%;">🫧</div>
+                    <div class="theme-deco absolute text-[3.5rem]" style="top: 80%; right: -2%;">🐳</div>
+                `;
+            } else if (themeName === 'theme-dessert') {
+                decoLayer.innerHTML = `
+                    <div class="theme-deco absolute text-[3.5rem]" style="top: 0%; left: -3%;">🍩</div>
+                    <div class="theme-deco absolute text-[3rem]" style="top: 26%; right: -2%;">🍦</div>
+                    <div class="theme-deco absolute text-[3.2rem]" style="top: 53%; left: -2%;">🍬</div>
+                    <div class="theme-deco absolute text-[3.5rem]" style="top: 79%; right: -3%;">🍰</div>
+                `;
+            } else if (themeName === 'theme-camping') {
+                decoLayer.innerHTML = `
+                    <div class="theme-deco absolute text-[3.5rem]" style="top: 1%; left: -1%;">🏕️</div>
+                    <div class="theme-deco absolute text-[3rem]" style="top: 27%; right: -2%;">🔥</div>
+                    <div class="theme-deco absolute text-[2.8rem]" style="top: 54%; left: -1%;">🌲</div>
+                    <div class="theme-deco absolute text-[3.5rem]" style="top: 78%; right: -2%;">🐻</div>
+                `;
+            }
+        }
+
+        // 6. 스티커 생성 및 드래그 이벤트 바인딩
+        function addSticker(emoji) {
+            const sticker = document.createElement('div');
+            sticker.innerText = emoji;
+            sticker.className = 'sticker';
+            // 초기 위치 설정 (아이들이 보기 쉬운 프레임 상단 부분)
+            sticker.style.left = '50px';
+            sticker.style.top = '50px';
+            
+            // 마우스 및 터치 드래그 시작 이벤트 연결
+            sticker.onmousedown = (e) => dragStart(e, sticker);
+            sticker.ontouchstart = (e) => dragStart(e, sticker);
+            
+            stickerLayer.appendChild(sticker);
+        }
+
+        // 7. 스티커 드래그 앤 드롭 구현 로직
+        function dragStart(e, el) {
+            e.preventDefault();
+            const rect = resultContainer.getBoundingClientRect();
+            // 터치 환경과 마우스 환경에 따른 좌표 획득 분기
+            const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+            const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+            
+            // 스티커 내 클릭 위치와 스티커 테두리 사이의 간격(오프셋) 계산
+            let shiftX = clientX - el.getBoundingClientRect().left;
+            let shiftY = clientY - el.getBoundingClientRect().top;
+
+            // 스티커 이동 처리 함수
+            function moveAt(pageX, pageY) {
+                // 부모 컨테이너 기준 상대 좌표 계산
+                let x = pageX - rect.left - shiftX;
+                let y = pageY - rect.top - shiftY;
+                
+                // 스티커가 프레임 밖으로 나가지 못하도록 경계 제한 설정
+                x = Math.max(0, Math.min(x, rect.width - el.offsetWidth));
+                y = Math.max(0, Math.min(y, rect.height - el.offsetHeight));
+                
+                el.style.left = x + 'px';
+                el.style.top = y + 'px';
+            }
+
+            function onMove(e) {
+                const px = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+                const py = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+                moveAt(px, py);
+            }
+
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('touchmove', onMove, { passive: false }); // 스크롤 방지
+            
+            // 드래그 종료 시 이벤트 리스너 해제
+            document.onmouseup = document.ontouchend = () => {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('touchmove', onMove);
+            };
+        }
+
+        // 8. 촬영 시 시각적 플래시 효과
+        function flashEffect() {
+            const f = document.getElementById('capture-flash');
+            f.style.opacity = '1';
+            f.style.transition = 'none';
+            setTimeout(() => { 
+                f.style.opacity = '0'; 
+                f.style.transition = 'opacity 0.5s ease-out'; 
+            }, 50);
+        }
+
+        // 9. 최종 결과물 고해상도 합성 및 다운로드 로직
+        async function downloadImage() {
+            const finalCanvas = document.createElement('canvas');
+            const ctx = finalCanvas.getContext('2d');
+            const scale = 2; // 선명한 화질을 위한 2배 업스케일링
+            const w = resultContainer.offsetWidth;
+            const h = resultContainer.offsetHeight;
+            
+            finalCanvas.width = w * scale;
+            finalCanvas.height = h * scale;
+            ctx.scale(scale, scale);
+
+            // 현재 프레임의 CSS 스타일(색상, 테두리)을 가져와 캔버스에 적용
+            const style = getComputedStyle(resultContainer);
+            
+            // 배경색 칠하기
+            ctx.fillStyle = style.backgroundColor;
+            ctx.fillRect(0, 0, w, h);
+            
+            // 테마별 테두리(Border) 그리기
+            ctx.strokeStyle = style.borderLeftColor;
+            ctx.lineWidth = parseInt(style.borderLeftWidth);
+            if (currentTheme === 'theme-dino') ctx.setLineDash([10, 10]); // 공룡 테마의 점선 처리
+            ctx.strokeRect(ctx.lineWidth/2, ctx.lineWidth/2, w - ctx.lineWidth, h - ctx.lineWidth);
+            ctx.setLineDash([]);
+
+            // 4개의 캡처된 사진을 순회하며 정확한 위치에 캔버스에 그리기
+            for (let i = 1; i <= 4; i++) {
+                const img = document.getElementById(`slot-${i}`);
+                if (!img.src) continue; // 빈 슬롯 건너뛰기
+                const r = img.parentElement.getBoundingClientRect();
+                const cr = resultContainer.getBoundingClientRect();
+                ctx.drawImage(img, r.left - cr.left, r.top - cr.top, r.width, r.height);
+            }
+
+            // HTML에 있는 텍스트(로고, 날짜), 스티커, 테마 장식을 모두 동일한 방식으로 캔버스에 렌더링
+            const elementsToRender = document.querySelectorAll('#logo-text, #current-date, .sticker, .theme-deco');
+            elementsToRender.forEach(el => {
+                const rect = el.getBoundingClientRect();
+                const containerRect = resultContainer.getBoundingClientRect();
+                
+                // 화면 크기 비율에 맞춰 정확한 캔버스 내 좌표 계산
+                const rx = (rect.left - containerRect.left) * (w / containerRect.width);
+                const ry = (rect.top - containerRect.top) * (h / containerRect.height);
+                
+                const computedStyle = getComputedStyle(el);
+                const fontSizeStr = computedStyle.fontSize;
+                const fontSize = parseFloat(fontSizeStr) * (w / containerRect.width);
+                const fontWeight = computedStyle.fontWeight;
+                
+                ctx.font = `${fontWeight} ${fontSize}px 'Gaegu', sans-serif`;
+                
+                // 텍스트 색상 상속 처리 (테마에서 color가 강제된 경우 적용)
+                ctx.fillStyle = computedStyle.color;
+                
+                // Canvas fillText 기준선(baseline) 보정
+                ctx.fillText(el.innerText, rx, ry + fontSize * 0.85); 
+            });
+
+            // 생성된 캔버스를 이미지 파일로 다운로드 트리거
+            const link = document.createElement('a');
+            link.download = `우리들-인생네컷-${Date.now()}.png`;
+            link.href = finalCanvas.toDataURL('image/png');
+            link.click();
+        }
+
+        // 브라우저 윈도우 로드 완료 시 카메라 자동 시작
+        window.onload = initCamera;
+    </script>
+</body>
+</html>
